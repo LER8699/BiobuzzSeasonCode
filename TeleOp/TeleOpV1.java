@@ -1,19 +1,29 @@
-package org.firstinspires.ftc.teamcode.biobuzz;
-
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 @TeleOp(name = "TeleOp")
 public class TeleOpV1 extends OpMode {
     private DcMotor leftFront, rightFront, leftBack, rightBack;
-    private DcMotor flywheel, intake, arm;
+    private DcMotor intake;
+    private DcMotorEx flywheel, gate;
+
+    final static double MAX_VELOCITY = 2800.0;
+    final static double VELOCITY_STEP = 50.0;
+    private final double gateVelocity = 600.0;
 
     private double driveSpeed = 1.0;
+    private double targetVelocity = 1800.0;
+    private boolean flywheelEnabled = false;
+
+    private boolean prevDpadUp = false;
+    private boolean prevDpadDown = false;
+    private boolean prevA = false;
 
     @Override
     public void init() {
-        //Initialize wheel motors, assuming that the names will be setup the same way as last year.
+        // Initialize wheel motors, assuming names match last year's setup.
         leftFront = hardwareMap.get(DcMotor.class, "LF");
         rightFront = hardwareMap.get(DcMotor.class, "RF");
         leftBack = hardwareMap.get(DcMotor.class, "LB");
@@ -24,15 +34,18 @@ public class TeleOpV1 extends OpMode {
         rightFront.setDirection(DcMotor.Direction.FORWARD);
         rightBack.setDirection(DcMotor.Direction.FORWARD);
 
-        //Initialize flywheel motor, intake, and arm (assuming we are going to use a flywheel for our shooting mechanism)
-        flywheel = hardwareMap.get(DcMotor.class, "flywheel");
+        // Initialize flywheel and gate motors using DcMotorEx, plus intake.
+        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
+        gate = hardwareMap.get(DcMotorEx.class, "gate");
         intake = hardwareMap.get(DcMotor.class, "intake");
-        arm = hardwareMap.get(DcMotor.class, "arm");
+
+        flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        gate.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
     }
 
     @Override
     public void loop() {
-        //Gamepad 1 sets speeds for the drive motors.
+        // Gamepad 1 sets speeds for the drive motors.
         if (gamepad1.left_trigger > 0.3) {
             driveSpeed = 0.35;
         } else if (gamepad1.right_trigger > 0.3) {
@@ -41,7 +54,7 @@ public class TeleOpV1 extends OpMode {
             driveSpeed = 0.75;
         }
 
-        //Math to allow gamepad to move motors.
+        // Math to allow gamepad to move motors.
         double y = -gamepad1.left_stick_y;
         double x = gamepad1.left_stick_x;
         double rx = gamepad1.right_stick_x;
@@ -58,14 +71,34 @@ public class TeleOpV1 extends OpMode {
         rightFront.setPower(frontRightPower);
         rightBack.setPower(backRightPower);
 
-        //Gamepad 2 to use flywheel
-        if (gamepad2.a) {
-            flywheel.setPower(1.0);
-        } else {
-            flywheel.setPower(0.0);
+        // Gamepad 2: adjust flywheel velocity in increments with D-pad up/down.
+        if (gamepad2.dpad_up && !prevDpadUp) {
+            targetVelocity = Math.min(MAX_VELOCITY, targetVelocity + VELOCITY_STEP);
+        }
+        if (gamepad2.dpad_down && !prevDpadDown) {
+            targetVelocity = Math.max(0.0, targetVelocity - VELOCITY_STEP);
         }
 
-        //Gamepad 2 intake
+        // Gamepad 2: toggle flywheel on/off with A.
+        if (gamepad2.a && !prevA) {
+            flywheelEnabled = !flywheelEnabled;
+        }
+
+        double activeFlywheelVelocity = flywheelEnabled ? targetVelocity : 0.0;
+        flywheel.setVelocity(activeFlywheelVelocity);
+
+        // Gamepad 2: hold B to move the gate and let balls through.
+        if (gamepad2.b) {
+            gate.setVelocity(gateVelocity);
+        } else {
+            gate.setVelocity(0.0);
+        }
+
+        prevDpadUp = gamepad2.dpad_up;
+        prevDpadDown = gamepad2.dpad_down;
+        prevA = gamepad2.a;
+
+        // Gamepad 2 intake.
         if (gamepad2.right_bumper) {
             intake.setPower(1.0);
         } else if (gamepad2.left_bumper) {
@@ -74,6 +107,11 @@ public class TeleOpV1 extends OpMode {
             intake.setPower(0.0);
         }
 
-        arm.setPower(-gamepad2.right_stick_y * 0.5);
+        // Show flywheel and gate velocity on Driver Station telemetry.
+        telemetry.addData("Flywheel State", flywheelEnabled ? "ON" : "OFF");
+        telemetry.addData("Flywheel Target Velocity", "%.0f ticks/s", targetVelocity);
+        telemetry.addData("Flywheel Current Velocity", "%.0f / %.0f ticks/s", flywheel.getVelocity(), activeFlywheelVelocity);
+        telemetry.addData("Gate Velocity", "%.0f ticks/s", gate.getVelocity());
+        telemetry.update();
     }
 }
