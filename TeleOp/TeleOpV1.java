@@ -1,7 +1,19 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.IMU;
+
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
+
+import java.util.List;
 
 @TeleOp(name = "TeleOp")
 public class TeleOpV1 extends OpMode {
@@ -9,12 +21,15 @@ public class TeleOpV1 extends OpMode {
     private DcMotor intake;
     private DcMotorEx flywheel, gate;
 
+    private Limelight3A limelight;
+    private IMU imu;
+
     final static double MAX_VELOCITY = 2800.0;
     final static double VELOCITY_STEP = 50.0;
     private final double gateVelocity = 600.0;
 
     private double driveSpeed = 1.0;
-    private double targetVelocity = 1800.0;
+    private double targetVelocity = 1150.0;
     private boolean flywheelEnabled = false;
 
     private boolean prevDpadUp = false;
@@ -35,12 +50,28 @@ public class TeleOpV1 extends OpMode {
         rightBack.setDirection(DcMotor.Direction.FORWARD);
 
         // Initialize flywheel and gate motors using DcMotorEx, plus intake.
-        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
+        flywheel = hardwareMap.get(DcMotorEx.class, "shooter");
         gate = hardwareMap.get(DcMotorEx.class, "agitator");
         intake = hardwareMap.get(DcMotor.class, "intake");
 
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         gate.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        flywheel.setDirection(DcMotor.Direction.REVERSE);
+        gate.setDirection(DcMotor.Direction.REVERSE);
+
+        // Initialize Limelight
+        limelight.pipelineSwitch(0);
+        limelight.start();
+
+        //IMU Orientation (Update logo/usb direction if your hub is mounted differently)
+        IMU.Parameters parameters = new IMU.Parameters(new RevHubOrientationOnRobot(
+            RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
+            RevHubOrientationOnRobot.UsbFacingDirection.UP));
+        imu = hardwareMap.get(IMU.class, "imu");
+        imu.initialize(parameters);
     }
 
     @Override
@@ -107,11 +138,34 @@ public class TeleOpV1 extends OpMode {
             intake.setPower(0.0);
         }
 
+        YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
+        double heading = orientation.getYaw(AngleUnit.DEGREES);
+
         // Show flywheel and gate velocity on Driver Station telemetry.
+        telemetry.addData("Yaw Rotation", "%.0f°", heading);
         telemetry.addData("Flywheel State", flywheelEnabled ? "ON" : "OFF");
         telemetry.addData("Flywheel Target Velocity", "%.0f ticks/s", targetVelocity);
         telemetry.addData("Flywheel Current Velocity", "%.0f / %.0f ticks/s", flywheel.getVelocity(), activeFlywheelVelocity);
         telemetry.addData("Gate Velocity", "%.0f ticks/s", gate.getVelocity());
         telemetry.update();
     }
+
+    public boolean IsHiveScorable(Limelight3A limelight) {
+        LLResult result = limelight.getLatestResult();
+
+        if (result != null && result.isValid()) {
+            List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
+
+            for (LLResultTypes.FiducialResult tag : fiducials) {
+               double myTagPoseRoll = tag.getRobotPoseTargetSpace().getOrientation().getRoll();
+
+                if (Math.abs(myTagPoseRoll) < 90) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }
+
