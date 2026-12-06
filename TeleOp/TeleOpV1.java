@@ -36,7 +36,7 @@ public class TeleOpV1 extends OpMode {
 
         // Initialize flywheel and gate motors using DcMotorEx, plus intake.
         flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        gate = hardwareMap.get(DcMotorEx.class, "gate");
+        gate = hardwareMap.get(DcMotorEx.class, "agitator");
         intake = hardwareMap.get(DcMotor.class, "intake");
 
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
