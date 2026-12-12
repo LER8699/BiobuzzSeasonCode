@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -25,16 +26,22 @@ public class TeleOpV1 extends OpMode {
     private IMU imu;
 
     final static double MAX_VELOCITY = 2800.0;
-    final static double VELOCITY_STEP = 50.0;
+    final static double VELOCITY_STEP = 25.0;
+    final static double POWER_ITERATE_STEP = 10.0;
     private final double gateVelocity = 600.0;
 
     private double driveSpeed = 1.0;
     private double targetVelocity = 1150.0;
+    private double intakePower = 0.55;
     private boolean flywheelEnabled = false;
 
     private boolean prevDpadUp = false;
     private boolean prevDpadDown = false;
     private boolean prevA = false;
+    
+    // Shooter PIDF Constants
+    final static double F = 13.1920;
+    final static double P = 300.0; // 43.2 -> 2.75 sec
 
     @Override
     public void init() {
@@ -61,6 +68,9 @@ public class TeleOpV1 extends OpMode {
 
         flywheel.setDirection(DcMotor.Direction.REVERSE);
         gate.setDirection(DcMotor.Direction.REVERSE);
+        
+        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
+        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
 
         // Initialize Limelight
         limelight.pipelineSwitch(0);
@@ -72,6 +82,8 @@ public class TeleOpV1 extends OpMode {
             RevHubOrientationOnRobot.UsbFacingDirection.UP));
         imu = hardwareMap.get(IMU.class, "imu");
         imu.initialize(parameters);
+        
+        imu.resetYaw();
     }
 
     @Override
@@ -84,12 +96,32 @@ public class TeleOpV1 extends OpMode {
         } else {
             driveSpeed = 0.75;
         }
+        
+        YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
+        double heading = orientation.getYaw(AngleUnit.RADIANS);
 
         // Math to allow gamepad to move motors.
         double y = -gamepad1.left_stick_y;
         double x = gamepad1.left_stick_x;
         double rx = gamepad1.right_stick_x;
+        
+        // Rotate joystick vector by -heading for field-centric control
+        double rotatedX = x * Math.cos(-heading) - y * Math.sin(-heading);
+        double rotatedY = x * Math.sin(-heading) + y * Math.cos(-heading);
+        
+        double denominator = Math.max(Math.abs(rotatedY) + Math.abs(rotatedX) + Math.abs(rx), 1.0);
+        
+        double frontLeftPower  = ((rotatedY + rotatedX + rx) / denominator) * driveSpeed;
+        double backLeftPower   = ((rotatedY - rotatedX + rx) / denominator) * driveSpeed;
+        double frontRightPower = ((rotatedY - rotatedX - rx) / denominator) * driveSpeed;
+        double backRightPower  = ((rotatedY + rotatedX - rx) / denominator) * driveSpeed;
 
+        leftFront.setPower(frontLeftPower);
+        leftBack.setPower(backLeftPower);
+        rightFront.setPower(frontRightPower);
+        rightBack.setPower(backRightPower);
+        
+        /*
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1.0);
 
         double frontLeftPower  = ((y + x + rx) / denominator) * driveSpeed;
@@ -101,23 +133,30 @@ public class TeleOpV1 extends OpMode {
         leftBack.setPower(backLeftPower);
         rightFront.setPower(frontRightPower);
         rightBack.setPower(backRightPower);
+        */
 
-        // Gamepad 2: adjust flywheel velocity in increments with D-pad up/down.
-        if (gamepad2.dpad_up && !prevDpadUp) {
-            targetVelocity = Math.min(MAX_VELOCITY, targetVelocity + VELOCITY_STEP);
-        }
-        if (gamepad2.dpad_down && !prevDpadDown) {
-            targetVelocity = Math.max(0.0, targetVelocity - VELOCITY_STEP);
-        }
-
-        // Gamepad 2: toggle flywheel on/off with A.
-        if (gamepad2.a && !prevA) {
-            flywheelEnabled = !flywheelEnabled;
-        }
-
+         // MANUAL ADJUST (Fine tuning)
+        if (gamepad2.dpad_up && !prevDpadUp) targetVelocity = Math.min(MAX_VELOCITY, targetVelocity + POWER_ITERATE_STEP);
+        if (gamepad2.dpad_down && !prevDpadDown) targetVelocity = Math.max(0.0, targetVelocity - POWER_ITERATE_STEP);
+        prevDpadUp = gamepad2.dpad_up;
+        prevDpadDown = gamepad2.dpad_down;
+        
         double activeFlywheelVelocity = flywheelEnabled ? targetVelocity : 0.0;
-        flywheel.setVelocity(activeFlywheelVelocity);
 
+
+        // Shooter Toggle
+        if (gamepad2.a && !prevA) flywheelEnabled = !flywheelEnabled;
+        prevA = gamepad2.a;
+
+        if (flywheelEnabled) {
+            flywheel.setVelocity(activeFlywheelVelocity);
+        } else {
+            flywheel.setVelocity(0.0);
+        }
+
+        double velocityTolerance = 40.0;
+        boolean isAtSpeed = Math.abs(flywheel.getVelocity() - targetVelocity) < velocityTolerance;
+        
         // Gamepad 2: hold B to move the gate and let balls through.
         if (gamepad2.b) {
             gate.setVelocity(gateVelocity);
@@ -125,21 +164,14 @@ public class TeleOpV1 extends OpMode {
             gate.setVelocity(0.0);
         }
 
-        prevDpadUp = gamepad2.dpad_up;
-        prevDpadDown = gamepad2.dpad_down;
-        prevA = gamepad2.a;
-
         // Gamepad 2 intake.
         if (gamepad2.right_bumper) {
-            intake.setPower(1.0);
+            intake.setPower(intakePower);
         } else if (gamepad2.left_bumper) {
-            intake.setPower(-1.0);
+            intake.setPower(-1*intakePower);
         } else {
             intake.setPower(0.0);
         }
-
-        YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
-        double heading = orientation.getYaw(AngleUnit.DEGREES);
 
         // Show flywheel and gate velocity on Driver Station telemetry.
         telemetry.addData("Yaw Rotation", "%.0f°", heading);
