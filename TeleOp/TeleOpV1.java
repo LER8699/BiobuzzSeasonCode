@@ -106,7 +106,7 @@ public class TeleOpV1 extends OpMode {
         double rx = gamepad1.right_stick_x;
         
         // Rotate joystick vector by -heading for field-centric control
-        double rotatedX = x * Math.cos(-heading) - y * Math.sin(-heading);
+        /*double rotatedX = x * Math.cos(-heading) - y * Math.sin(-heading);
         double rotatedY = x * Math.sin(-heading) + y * Math.cos(-heading);
         
         double denominator = Math.max(Math.abs(rotatedY) + Math.abs(rotatedX) + Math.abs(rx), 1.0);
@@ -120,8 +120,9 @@ public class TeleOpV1 extends OpMode {
         leftBack.setPower(backLeftPower);
         rightFront.setPower(frontRightPower);
         rightBack.setPower(backRightPower);
+        */
         
-        /*
+        
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1.0);
 
         double frontLeftPower  = ((y + x + rx) / denominator) * driveSpeed;
@@ -133,7 +134,7 @@ public class TeleOpV1 extends OpMode {
         leftBack.setPower(backLeftPower);
         rightFront.setPower(frontRightPower);
         rightBack.setPower(backRightPower);
-        */
+        
 
          // MANUAL ADJUST (Fine tuning)
         if (gamepad2.dpad_up && !prevDpadUp) targetVelocity = Math.min(MAX_VELOCITY, targetVelocity + POWER_ITERATE_STEP);
