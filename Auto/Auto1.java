@@ -21,6 +21,7 @@ public class Auto1 extends OpMode {
     public Follower follower;
     private Timer pathTimer;
     private int pathState;
+    private boolean gateStarted = false;
     private Paths paths;
 
     private DcMotorEx leftFront, rightFront, leftBack, rightBack;
@@ -28,14 +29,16 @@ public class Auto1 extends OpMode {
 
     static final double F = 13.1920;
     static final double P = 300.0;
-    static final double TARGET_SHOOTER_VELOCITY = 1150.0;
+    static final double TARGET_SHOOTER_VELOCITY = 1110.0;
+    static final double VELOCITY_TOLERANCE = 40.0;
+    static final double MAX_SPINUP_WAIT_SEC = 1.5;
     static final double GATE_VELOCITY = 600.0;
-    // Reduced from 2.0s to target ~3 pollen instead of all 4; tune on-field as needed
-    static final double SHOOT_DURATION_SEC = 1.5;
+    static final double SHOOT_DURATION_SEC = 3.0;
 
-    static final Pose START_POSE = new Pose(33.443536061642355, 8.417705803339771, Math.toRadians(90));
-    static final Pose SHOOT_1_POSE = new Pose(33.05145370652315, 22.50429254088454, Math.toRadians(245));
-    static final Pose PARK_POSE = new Pose(8.041153758985267, 107.42840327323792, Math.toRadians(0));
+    static final Pose START_POSE = new Pose(58.50625872172113, 8.835411606679543, Math.toRadians(270));
+    static final Pose SHOOT_1_POSE = new Pose(58.39316387106132, 18.95910607072247, Math.toRadians(270));
+    static final Pose PARK_1_POSE = new Pose(23.188761063782774, 22.41211297109427, Math.toRadians(90));
+    static final Pose PARK_2_POSE = new Pose(12.849353538089694, 90.47529960267902, Math.toRadians(0));
 
     @Override
     public void init() {
@@ -73,8 +76,11 @@ public class Auto1 extends OpMode {
         follower.update();
         autonomousPathUpdate();
 
+        boolean atSpeed = Math.abs(flywheel.getVelocity() - TARGET_SHOOTER_VELOCITY) < VELOCITY_TOLERANCE;
         panelsTelemetry.debug("Path State", pathState);
+        panelsTelemetry.debug("Flywheel At Speed", atSpeed);
         panelsTelemetry.debug("Flywheel Vel", flywheel.getVelocity());
+        panelsTelemetry.debug("Gate Vel", gate.getVelocity());
         panelsTelemetry.update(telemetry);
     }
 
@@ -83,18 +89,29 @@ public class Auto1 extends OpMode {
 
         switch (pathState) {
             case 0: // Start -> Shoot1
+                gateStarted = false;
                 follower.followPath(paths.ShootOne, true);
                 setPathState(1);
                 break;
 
-            case 1: // Shoot 3 pollen, then drive to Park
+            case 1: // Wait for flywheel at speed, then feed gate for ~3s before driving to Park
                 if (!follower.isBusy()) {
                     stopDrive();
-                    gate.setVelocity(GATE_VELOCITY);
-                    if (pathTimer.getElapsedTimeSeconds() > SHOOT_DURATION_SEC) {
-                        gate.setVelocity(0.0);
-                        follower.followPath(paths.Park, true);
-                        setPathState(2);
+                    boolean atSpeed = Math.abs(flywheel.getVelocity() - TARGET_SHOOTER_VELOCITY) < VELOCITY_TOLERANCE;
+
+                    if (!gateStarted) {
+                        if (atSpeed || pathTimer.getElapsedTimeSeconds() > MAX_SPINUP_WAIT_SEC) {
+                            gateStarted = true;
+                            pathTimer.resetTimer();
+                        }
+                    } else {
+                        gate.setVelocity(GATE_VELOCITY);
+                        if (pathTimer.getElapsedTimeSeconds() > SHOOT_DURATION_SEC) {
+                            gate.setVelocity(0.0);
+                            gateStarted = false;
+                            follower.followPath(paths.Park, true);
+                            setPathState(2);
+                        }
                     }
                 }
                 break;
@@ -126,12 +143,14 @@ public class Auto1 extends OpMode {
         public Paths(Follower follower) {
             ShootOne = follower.pathBuilder()
                     .addPath(new BezierLine(START_POSE, SHOOT_1_POSE))
-                    .setLinearHeadingInterpolation(Math.toRadians(270), Math.toRadians(245))
+                    .setLinearHeadingInterpolation(Math.toRadians(270), Math.toRadians(270))
                     .build();
 
             Park = follower.pathBuilder()
-                    .addPath(new BezierLine(SHOOT_1_POSE, PARK_POSE))
-                    .setConstantHeadingInterpolation(Math.toRadians(0))
+                    .addPath(new BezierLine(SHOOT_1_POSE, PARK_1_POSE))
+                    .setLinearHeadingInterpolation(Math.toRadians(270), Math.toRadians(90))
+                    .addPath(new BezierLine(PARK_1_POSE, PARK_2_POSE))
+                    .setLinearHeadingInterpolation(Math.toRadians(90), Math.toRadians(0))
                     .build();
         }
     }
