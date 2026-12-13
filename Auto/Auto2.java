@@ -28,14 +28,13 @@ public class Auto2 extends OpMode {
 
     static final double F = 13.1920;
     static final double P = 300.0;
-    static final double TARGET_SHOOTER_VELOCITY = 1150.0;
+    static final double TARGET_SHOOTER_VELOCITY = 1110.0;
     static final double GATE_VELOCITY = 600.0;
-    // Targets ~3 pollen instead of all 4; tune on-field as needed
-    static final double SHOOT_DURATION_SEC = 1.5;
+    static final double SHOOT_DURATION_SEC = 3.0;
 
     static final Pose START_POSE = new Pose(57.4620021805992, 129.7631060047783, Math.toRadians(90));
-    static final Pose SHOOT_1_POSE = new Pose(57.27875679269488, 109.38843812977696, Math.toRadians(90));
-    static final Pose PARK_POSE = new Pose(8.325727598909129, 113.29234641551022, Math.toRadians(0));
+    static final Pose SHOOT_1_POSE = new Pose(57.487609694364764, 120.45781719728589, Math.toRadians(90));
+    static final Pose PARK_POSE = new Pose(13.547129812931269, 119.14031530176952, Math.toRadians(0));
 
     @Override
     public void init() {
@@ -75,10 +74,12 @@ public class Auto2 extends OpMode {
 
         panelsTelemetry.debug("Path State", pathState);
         panelsTelemetry.debug("Flywheel Vel", flywheel.getVelocity());
+        panelsTelemetry.debug("Gate Vel", gate.getVelocity());
         panelsTelemetry.update(telemetry);
     }
 
     public void autonomousPathUpdate() {
+        // Keep flywheel spinning at target velocity throughout the auto
         flywheel.setVelocity(TARGET_SHOOTER_VELOCITY);
 
         switch (pathState) {
@@ -87,9 +88,10 @@ public class Auto2 extends OpMode {
                 setPathState(1);
                 break;
 
-            case 1: // Shoot ~3 pollen, then drive to Park
+            case 1: // Run flywheel + gate for ~3s, then drive to Park
                 if (!follower.isBusy()) {
                     stopDrive();
+                    flywheel.setVelocity(TARGET_SHOOTER_VELOCITY);
                     gate.setVelocity(GATE_VELOCITY);
                     if (pathTimer.getElapsedTimeSeconds() > SHOOT_DURATION_SEC) {
                         gate.setVelocity(0.0);
