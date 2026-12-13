@@ -1,6 +1,11 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
+import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
+import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagPoseFtc;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -54,6 +59,13 @@ public class TeleOpV1 extends OpMode {
     // Shooter PIDF Constants
     final static double F = 13.1920;
     final static double P = 300.0; // 43.2 -> 2.75 sec
+    
+    private int[] redIDs = {30,31,32,33,34,35,36,37};
+    
+    private int[] blueIDs = {40,41,38,39,44,45,42,43};
+    
+    private boolean redTeam = true;
+    private boolean blueTeam = false;
 
     @Override
     public void init() {
@@ -162,7 +174,7 @@ public class TeleOpV1 extends OpMode {
             rx = gamepad2.right_stick_x;
         } else {
             y = -gamepad1.left_stick_y;
-            x = gamepad1.left_stick_x;
+            x = -gamepad1.left_stick_x;
             rx = gamepad1.right_stick_x;
         }
 
@@ -212,6 +224,15 @@ public class TeleOpV1 extends OpMode {
         } else {
             intake.setPower(0.0);
         }
+        
+        if (gamepad2.dpad_right) {
+            redTeam = true;
+            blueTeam = false;
+        }
+        if (gamepad2.dpad_left) {
+            blueTeam = true;
+            redTeam = false;
+        }
 
         boolean recentSwitch = hasSwitchedDrive && switchHighlightTimer.seconds() < 2.0;
         String activeControllerLabel = shooterDriving ? "GAMEPAD 2" : "GAMEPAD 1";
@@ -231,6 +252,7 @@ public class TeleOpV1 extends OpMode {
                 ? "GP2 LSTICK(REV)/RSTICK | LB SLOW / RB FAST / LB+RB DEF | GP2 X TOGGLE | GP1 X RECLAIM"
                 : "GP1 LSTICK/RSTICK | LB SLOW / RB FAST / LB+RB DEF | GP2 X SHOOTER DRIVE"
         );
+        //telemetry.addData("LIME LIGHT HIVE SCORABLE: ", IsHiveScorable());
         telemetry.addData("SHOOTER CONTROLS", "GP2 A TOGGLE | DPAD U/D VEL | RT GATE | GP1 RT INTAKE | GP1 DPAD_L REV");
         telemetry.addData("YAW ROTATION", "%.0f°", heading);
         telemetry.addData("FLYWHEEL STATE", flywheelEnabled ? "ON" : "OFF");
@@ -240,21 +262,31 @@ public class TeleOpV1 extends OpMode {
         telemetry.update();
     }
 
-    public boolean IsHiveScorable(Limelight3A limelight) {
-        LLResult result = limelight.getLatestResult();
-
-        if (result != null && result.isValid()) {
-            List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
-
-            for (LLResultTypes.FiducialResult tag : fiducials) {
-               double myTagPoseRoll = tag.getRobotPoseTargetSpace().getOrientation().getRoll();
-
-                if (Math.abs(myTagPoseRoll) < 90) {
-                    return true;
+    /*public boolean IsHiveScorable() {
+    
+        List<AprilTagDetection> detections = tagProcessor.getDetections();
+    
+        int[] activeIDs = redTeam ? redIDs : blueIDs;
+    
+        for (AprilTagDetection detection : detections) {
+    
+            int id = detection.id;
+    
+            for (int clusterID : activeIDs) {
+                if (id == clusterID) {
+    
+                    AprilTagPoseFtc pose = detection.ftcPose;
+    
+                    double yaw = pose.yaw;
+                    double pitch = pose.pitch;
+    
+                    if (Math.abs(yaw) < 20 && Math.abs(pitch) < 20) {
+                        return true;
+                    }
                 }
             }
         }
-
+    
         return false;
-    }
+    }*/
 }
