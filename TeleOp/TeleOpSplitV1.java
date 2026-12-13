@@ -43,10 +43,10 @@ public class TeleOpV1 extends OpMode {
     private boolean prevX1 = false;
     private boolean prevX2 = false;
 
-    private boolean prevLt1 = false;
-    private boolean prevRt1 = false;
-    private boolean prevLt2 = false;
-    private boolean prevRt2 = false;
+    private boolean prevLb1 = false;
+    private boolean prevRb1 = false;
+    private boolean prevLb2 = false;
+    private boolean prevRb2 = false;
 
     private ElapsedTime switchHighlightTimer = new ElapsedTime();
     private boolean hasSwitchedDrive = false;
@@ -119,35 +119,35 @@ public class TeleOpV1 extends OpMode {
             gamepad2.rumble(0.7, 0.7, 200);
         }
 
-        boolean lt1 = gamepad1.left_trigger > 0.3;
-        boolean rt1 = gamepad1.right_trigger > 0.3;
-        if (lt1 && rt1 && (!prevLt1 || !prevRt1)) {
+        boolean lb1 = gamepad1.left_bumper;
+        boolean rb1 = gamepad1.right_bumper;
+        if (lb1 && rb1 && (!prevLb1 || !prevRb1)) {
             driveSpeed = 0.75;
         } else {
-            if (lt1 && !prevLt1) {
+            if (lb1 && !prevLb1) {
                 driveSpeed = 0.35;
             }
-            if (rt1 && !prevRt1) {
+            if (rb1 && !prevRb1) {
                 driveSpeed = 1.0;
             }
         }
-        prevLt1 = lt1;
-        prevRt1 = rt1;
+        prevLb1 = lb1;
+        prevRb1 = rb1;
 
-        boolean lt2 = gamepad2.left_trigger > 0.3;
-        boolean rt2 = gamepad2.right_trigger > 0.3;
-        if (lt2 && rt2 && (!prevLt2 || !prevRt2)) {
+        boolean lb2 = gamepad2.left_bumper;
+        boolean rb2 = gamepad2.right_bumper;
+        if (lb2 && rb2 && (!prevLb2 || !prevRb2)) {
             driveSpeed = 0.75;
         } else {
-            if (lt2 && !prevLt2) {
+            if (lb2 && !prevLb2) {
                 driveSpeed = 0.35;
             }
-            if (rt2 && !prevRt2) {
+            if (rb2 && !prevRb2) {
                 driveSpeed = 0.85;
             }
         }
-        prevLt2 = lt2;
-        prevRt2 = rt2;
+        prevLb2 = lb2;
+        prevRb2 = rb2;
 
         YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
         double heading = orientation.getYaw(AngleUnit.DEGREES);
@@ -199,18 +199,16 @@ public class TeleOpV1 extends OpMode {
         double velocityTolerance = 40.0;
         boolean isAtSpeed = Math.abs(flywheel.getVelocity() - targetVelocity) < velocityTolerance;
 
-        // Gamepad 2: hold B to move the gate and let balls through.
-        if (gamepad2.b) {
+        if (gamepad2.right_trigger > 0.3) {
             gate.setVelocity(gateVelocity);
         } else {
             gate.setVelocity(0.0);
         }
 
-        // Gamepad 2 intake.
-        if (gamepad2.right_bumper) {
+        if (gamepad1.right_trigger > 0.3) {
             intake.setPower(intakePower);
-        } else if (gamepad2.left_bumper) {
-            intake.setPower(-1*intakePower);
+        } else if (gamepad1.dpad_left) {
+            intake.setPower(-1 * intakePower);
         } else {
             intake.setPower(0.0);
         }
@@ -230,10 +228,10 @@ public class TeleOpV1 extends OpMode {
         telemetry.addData(
             "DRIVE CONTROLS",
             shooterDriving
-                ? "GP2 LSTICK(REV)/RSTICK | LT SLOW / RT FAST / LT+RT DEF | GP2 X TOGGLE | GP1 X RECLAIM"
-                : "GP1 LSTICK/RSTICK | LT SLOW / RT FAST / LT+RT DEF | GP2 X SHOOTER DRIVE"
+                ? "GP2 LSTICK(REV)/RSTICK | LB SLOW / RB FAST / LB+RB DEF | GP2 X TOGGLE | GP1 X RECLAIM"
+                : "GP1 LSTICK/RSTICK | LB SLOW / RB FAST / LB+RB DEF | GP2 X SHOOTER DRIVE"
         );
-        telemetry.addData("SHOOTER CONTROLS", "GP2 A TOGGLE | DPAD U/D VEL | B GATE | RB/LB INTAKE");
+        telemetry.addData("SHOOTER CONTROLS", "GP2 A TOGGLE | DPAD U/D VEL | RT GATE | GP1 RT INTAKE | GP1 DPAD_L REV");
         telemetry.addData("YAW ROTATION", "%.0f°", heading);
         telemetry.addData("FLYWHEEL STATE", flywheelEnabled ? "ON" : "OFF");
         telemetry.addData("FLYWHEEL TARGET VELOCITY", "%.0f TICKS/S", targetVelocity);
