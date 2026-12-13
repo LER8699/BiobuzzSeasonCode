@@ -17,16 +17,21 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 @Autonomous(name = "Straight On", group = "Autonomous", preselectTeleOp = "TeleOp")
 @Configurable
 public class StraightOn extends OpMode {
+
+    // Robot Time & Position Setups
     private TelemetryManager panelsTelemetry;
     public Follower follower;
     private Timer pathTimer;
     private int pathState;
+    private boolean isShooting = false;
     private Paths paths;
 
+    // DcMoterEx's
     private DcMotorEx leftFront, rightFront, leftBack, rightBack;
     private DcMotor intake;
     private DcMotorEx flywheel, gate;
 
+    // Velocity and Power Adjustments
     static final double F = 13.1920;
     static final double P = 300.0;
     static final double TARGET_SHOOTER_VELOCITY = 1150.0;
@@ -34,7 +39,9 @@ public class StraightOn extends OpMode {
     static final double INTAKE_POWER = 0.55;
     static final double SHOOT_DURATION_SEC = 2.0;
 
+    // Poses
     static final Pose START_POSE = new Pose(56, 8, Math.toRadians(270));
+    static final Pose PARK_POSE = new Pose(36.0, 12.0, Math.toRadians(0));
     static final Pose SHOOT_1_POSE = new Pose(52.75, 10.75, Math.toRadians(265));
     static final Pose ALIGN_1_START_POSE = new Pose(52.75, 10.75, Math.toRadians(0));
     static final Pose ALIGN_1_POSE = new Pose(10.75, 4.75, Math.toRadians(0));
@@ -52,7 +59,7 @@ public class StraightOn extends OpMode {
         leftBack.setDirection(DcMotor.Direction.REVERSE);
         rightFront.setDirection(DcMotor.Direction.FORWARD);
         rightBack.setDirection(DcMotor.Direction.FORWARD);
-
+        
         intake = hardwareMap.get(DcMotor.class, "intake");
         flywheel = hardwareMap.get(DcMotorEx.class, "shooter");
         gate = hardwareMap.get(DcMotorEx.class, "agitator");
@@ -91,11 +98,20 @@ public class StraightOn extends OpMode {
                 setPathState(1);
                 break;
 
-            case 1: // Shoot for 2s, then turn on intake and move to Align 1
-                if (!follower.isBusy()) {
-                    stopDrive();
+            case 1: // Shoot for 2s, after waiting for arrival and reseting timer once.
+                if (!follower.isBusy()) 
+                {
+                    if (!isShooting) 
+                    {
+                        pathTimer.resetTimer();
+                        isShooting = true;
+                    }
+                    
                     gate.setVelocity(GATE_VELOCITY);
-                    if (pathTimer.getElapsedTimeSeconds() > SHOOT_DURATION_SEC) {
+
+                    // Change up intake and path according to pathTimer
+                    if (pathTimer.getElapsedTimeSeconds() > SHOOT_DURATION_SEC) 
+                    {
                         gate.setVelocity(0.0);
                         intake.setPower(INTAKE_POWER);
                         follower.followPath(paths.AlignOne, true);
@@ -113,22 +129,29 @@ public class StraightOn extends OpMode {
         }
     }
 
-    public void stopDrive() {
+    // Cancel movement
+    public void stopDrive() 
+    {
         leftFront.setVelocity(0);
         leftBack.setVelocity(0);
         rightFront.setVelocity(0);
         rightBack.setVelocity(0);
     }
 
-    public void setPathState(int pState) {
+    // When changing path, not shooting
+    public void setPathState(int pState) 
+    {
         pathState = pState;
         pathTimer.resetTimer();
+        isShooting = false;
     }
 
-    public static class Paths {
+    public static class Paths 
+    {
         public PathChain ShootOne, AlignOne;
 
-        public Paths(Follower follower) {
+        public Paths(Follower follower) 
+        {
             ShootOne = follower.pathBuilder()
                     .addPath(new BezierLine(START_POSE, SHOOT_1_POSE))
                     .setLinearHeadingInterpolation(Math.toRadians(270), Math.toRadians(265))
